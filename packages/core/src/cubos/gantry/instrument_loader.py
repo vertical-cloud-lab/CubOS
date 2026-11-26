@@ -10,7 +10,7 @@ from typing import Any, Dict, Mapping, TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from cubos.instruments.base_instrument import BaseInstrument
+from cubos.instruments.base_instrument import BaseInstrument, is_deck_mounted_instrument
 from cubos.instruments.registry import (
     get_instrument_class,
     get_mount,
@@ -119,6 +119,23 @@ def _reject_head_geometry(name: str, type_key: str, kwargs: Mapping[str, Any]) -
         )
 
 
+def _reject_deck_mounted_envelopes(
+    instruments: Mapping[str, BaseInstrument],
+    motion_envelopes: Mapping[str, Any] | None,
+) -> None:
+    """A motion_envelope describes a tool on the head: refuse one on a deck instrument."""
+    deck_mounted = sorted(
+        name for name in (motion_envelopes or {})
+        if name in instruments and is_deck_mounted_instrument(instruments[name])
+    )
+    if deck_mounted:
+        raise ValueError(
+            f"Instrument(s) {', '.join(deck_mounted)} are deck-mounted, so they "
+            "have no motion_envelope; remove it. Their place on the deck "
+            "belongs in the deck file."
+        )
+
+
 def _drop_retired_fields(name: str, type_key: str, kwargs: Dict[str, Any]) -> None:
     for field, reason in _RETIRED_INSTRUMENT_FIELDS.get(type_key, {}).items():
         if field in kwargs:
@@ -170,12 +187,14 @@ def build_instrumented_gantry(
     motion_envelopes: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> InstrumentedGantry:
     """Build an InstrumentedGantry from parsed instrument config entries."""
+    instruments = _instantiate_instruments(
+        instrument_configs,
+        mock_mode=mock_mode,
+    )
+    _reject_deck_mounted_envelopes(instruments, motion_envelopes)
     return InstrumentedGantry(
         controller=gantry,
-        instruments=_instantiate_instruments(
-            instrument_configs,
-            mock_mode=mock_mode,
-        ),
+        instruments=instruments,
         expected_grbl_settings=expected_grbl_settings,
         safe_z=safe_z,
         motion_envelopes=motion_envelopes,
