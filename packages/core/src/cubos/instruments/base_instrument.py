@@ -10,6 +10,16 @@ class InstrumentError(Exception):
     pass
 
 
+def is_deck_mounted_instrument(instrument: object) -> bool:
+    """True only when *instrument*'s ``mount`` is exactly ``"deck"``.
+
+    Compares the value rather than trusting ``bool(...)`` of an attribute, so
+    stand-ins without a real ``mount`` (test doubles, ``MagicMock``) count as
+    head-mounted, which is what every instrument was before ``mount`` existed.
+    """
+    return getattr(instrument, "mount", "head") == "deck"
+
+
 class BaseInstrument(ABC):
     """Abstract base class for all instruments.
 
@@ -32,6 +42,10 @@ class BaseInstrument(ABC):
     Inter-labware travel and the entry approach for the first well of a
     scan use the gantry-level ``safe_z`` (absolute deck-frame Z).
     """
+
+    #: ``head`` (rides on the gantry head) or ``deck`` (sits on the deck).
+    #: The gantry loader sets it from the registry entry's ``mount``.
+    mount: str = "head"
 
     def __init__(
         self,
@@ -65,6 +79,11 @@ class BaseInstrument(ABC):
 
     def calibrate(self) -> None:
         pass
+
+    @property
+    def is_deck_mounted(self) -> bool:
+        """True for deck-mounted instruments, which head geometry skips."""
+        return is_deck_mounted_instrument(self)
 
     @property
     def effective_depth(self) -> float:

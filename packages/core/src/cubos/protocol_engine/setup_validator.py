@@ -19,6 +19,7 @@ from cubos.gantry.gantry import Gantry
 from cubos.gantry.instrument_loader import load_instrumented_gantry_from_config
 from cubos.gantry.loader import load_gantry_from_yaml
 from cubos.gantry.origin import validate_working_volume_origin
+from cubos.instruments.base_instrument import is_deck_mounted_instrument
 from cubos.protocol_engine.loader import load_protocol_from_yaml
 from cubos.validation.bounds import (
     collect_protocol_motion_targets,
@@ -65,6 +66,9 @@ def _instrument_summary(instrumented_gantry) -> list[str]:
     """Return one-line summaries for each instrument."""
     lines = []
     for name, instr in instrumented_gantry.instruments.items():
+        if is_deck_mounted_instrument(instr):
+            lines.append(f"    {name}: deck-mounted (no head offsets)")
+            continue
         lines.append(
             f"    {name}: offset=({instr.offset_x}, {instr.offset_y}), "
             f"depth={instr.depth}"
