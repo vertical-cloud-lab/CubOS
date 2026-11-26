@@ -11,7 +11,11 @@ from typing import Any, Dict, Mapping, TYPE_CHECKING
 from pydantic import ValidationError
 
 from cubos.instruments.base_instrument import BaseInstrument
-from cubos.instruments.registry import get_instrument_class, validate_instrument
+from cubos.instruments.registry import (
+    get_instrument_class,
+    get_mount,
+    validate_instrument,
+)
 
 from .errors import GantryLoaderError
 from .instrument_mount import InstrumentedGantry
@@ -83,10 +87,36 @@ def _instantiate_instruments(
         _drop_retired_fields(name, type_key, kwargs)
         if mock_mode:
             kwargs["offline"] = True
+        mount = get_mount(type_key)
+        if mount == "deck":
+            _reject_head_geometry(name, type_key, kwargs)
         cls = get_instrument_class(type_key, vendor)
         _validate_driver_kwargs(name, type_key, vendor, cls, kwargs)
-        instruments[name] = cls(**kwargs)
+        instrument = cls(**kwargs)
+        instrument.mount = mount
+        instruments[name] = instrument
     return instruments
+
+
+_HEAD_GEOMETRY_FIELDS = ("offset_x", "offset_y", "depth")
+
+
+def _reject_head_geometry(name: str, type_key: str, kwargs: Mapping[str, Any]) -> None:
+    """A deck-mounted instrument has no head offsets or depth: refuse them.
+
+    The YAML schema fills these with 0.0 by default, so only a non-zero value
+    means the author set one, which would otherwise be silently ignored.
+    """
+    set_fields = [
+        field for field in _HEAD_GEOMETRY_FIELDS
+        if kwargs.get(field) not in (None, 0, 0.0)
+    ]
+    if set_fields:
+        raise ValueError(
+            f"Instrument '{name}' ({type_key}) is deck-mounted, so it has no "
+            f"head offsets or depth; remove {', '.join(set_fields)}. Its place "
+            "on the deck belongs in the deck file."
+        )
 
 
 def _drop_retired_fields(name: str, type_key: str, kwargs: Dict[str, Any]) -> None:

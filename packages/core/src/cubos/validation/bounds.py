@@ -21,6 +21,7 @@ from cubos.gantry.gantry_config import GantryConfig, WorkingVolume
 from cubos.gantry.instrument_mount import (
     InstrumentedGantry, resolve_multi_tool_safe_travel_z,
 )
+from cubos.instruments.base_instrument import is_deck_mounted_instrument
 from cubos.protocol_engine.protocol import Protocol
 from cubos.protocol_engine.camera_motion import plan_image_well
 
@@ -909,6 +910,8 @@ def validate_gantry_positions(
     violations: List[BoundsViolation] = []
     volume = gantry.working_volume
     for instr_name, instrument in instrumented_gantry.instruments.items():
+        if is_deck_mounted_instrument(instrument):
+            continue                    # not on the head: no gantry pose of its own
         for lw_key, pos_id, x, y, z in _get_all_positions(deck):
             gx = x - instrument.offset_x
             gy = y - instrument.offset_y

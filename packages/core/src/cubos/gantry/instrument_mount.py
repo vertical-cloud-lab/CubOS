@@ -5,8 +5,9 @@ import math
 from collections.abc import Mapping
 from typing import Any, TYPE_CHECKING
 
-from cubos.instruments.base_instrument import BaseInstrument
+from cubos.instruments.base_instrument import BaseInstrument, is_deck_mounted_instrument
 from cubos.instruments.lighting.interface import LightingInstrument
+from cubos.instruments.stirrer.interface import StirrerInstrument
 
 from .errors import LocationNotFound, MillConnectionError
 
@@ -318,9 +319,18 @@ class InstrumentedGantry:
     def disconnect_instruments(self) -> None:
         """Disconnect all instruments, logging errors without re-raising.
 
-        Lighting is commanded off first, best-effort, so an aborted run
-        never leaves lights on.
+        Stirrers are stopped and lighting is commanded off first,
+        best-effort, so an aborted run never leaves a stirrer spinning or
+        lights on.
         """
+        for name, instrument in self.instruments.items():
+            if isinstance(instrument, StirrerInstrument):
+                try:
+                    instrument.stop()
+                except Exception:
+                    self.logger.exception(
+                        "Failed to stop stirrer instrument '%s'", name,
+                    )
         for name, instrument in self.instruments.items():
             if isinstance(instrument, LightingInstrument):
                 try:
@@ -341,15 +351,33 @@ class InstrumentedGantry:
     def _resolve_instrument(
         self, instrument: str | BaseInstrument,
     ) -> BaseInstrument:
-        """Look up an instrument by name or return it directly."""
+        """Look up a head-mounted instrument by name or return it directly.
+
+        Every caller positions the head by the instrument, so a deck-mounted
+        instrument (which has no head offsets) is refused.
+        """
+        label = instrument if isinstance(instrument, str) else instrument.name
         if isinstance(instrument, str):
             if instrument not in self.instruments:
                 raise KeyError(
                     f"Unknown instrument '{instrument}'. "
                     f"Available: {', '.join(sorted(self.instruments.keys()))}"
                 )
-            return self.instruments[instrument]
+            instrument = self.instruments[instrument]
+        if is_deck_mounted_instrument(instrument):
+            raise ValueError(
+                f"Instrument '{label}' is deck-mounted, so the head cannot be "
+                "moved to it or positioned by it."
+            )
         return instrument
+
+    @property
+    def head_instruments(self) -> dict[str, BaseInstrument]:
+        """The instruments that ride on the head (deck-mounted ones excluded)."""
+        return {
+            name: instrument for name, instrument in self.instruments.items()
+            if not is_deck_mounted_instrument(instrument)
+        }
 
     @staticmethod
     def _resolve_position(position: Position) -> tuple[float, float, float]:
