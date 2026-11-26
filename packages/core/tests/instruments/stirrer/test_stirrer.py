@@ -285,3 +285,70 @@ class TestStirCommand:
         assert "stop" in stir_summary({"instrument": "s", "rpm": 0})
         assert "no wait" in stir_summary({"instrument": "s", "rpm": 600,
                                           "seconds": 90, "wait": False})
+
+
+class TestPlannerAndOffsetCalibration:
+    """Head-geometry code that is newer than approach 1's first draft."""
+
+    _BOX = {"offset": {"x": -5, "y": -5, "z": 0}, "size": {"x": 10, "y": 10, "z": 20}}
+
+    def test_planner_scene_skips_deck_mounted(self):
+        from types import SimpleNamespace
+
+        from cubos.protocol_engine.routing import _build_scene_from_context
+
+        context = SimpleNamespace(
+            gantry_config=SimpleNamespace(working_volume=SimpleNamespace(
+                x_min=0, x_max=300, y_min=0, y_max=200, z_min=0, z_max=120,
+            )),
+            deck=SimpleNamespace(labware={}, motion_planning={}),
+            gantry=SimpleNamespace(
+                instruments={"cam": MountOnlyCamera(offline=True), "stirrer_1": MockStirrer()},
+                motion_envelopes={"cam": {"box": self._BOX}},   # none for the stirrer
+            ),
+        )
+        scene = _build_scene_from_context(context)
+        assert [tool.name for tool in scene.tool_envelopes] == ["cam"]
+
+    def test_loader_rejects_motion_envelope_on_deck_instrument(self):
+        from cubos.gantry.instrument_loader import build_instrumented_gantry
+
+        with pytest.raises(ValueError, match="deck-mounted"):
+            build_instrumented_gantry(
+                {"stirrer_1": {"type": "stirrer", "vendor": "mock"}},
+                None,
+                motion_envelopes={"stirrer_1": {"box": self._BOX}},
+            )
+
+    @staticmethod
+    def _offset_config():
+        return {
+            "instruments": {
+                "pipette": {"type": "pipette", "vendor": "opentrons", "offset_x": 55,
+                            "offset_y": 11, "depth": 0},
+                "camera": {"type": "camera", "vendor": "mount_only", "offset_x": -40,
+                           "offset_y": 10, "depth": -110},
+                "stirrer_1": {"type": "stirrer", "vendor": "pawduino", "port": "/dev/ttyACM0"},
+            },
+        }
+
+    def test_offset_calibration_needs_no_capture_for_deck_mounted(self):
+        from cubos.gantry.offset_calibration import calibrate_instrument_offsets
+
+        config = self._offset_config()
+        captures = {
+            "pipette": {"x": 100, "y": 50, "z": 20},
+            "camera": {"x": 90, "y": 55, "z": 40, "stand_off_mm": 30},
+        }
+        result = calibrate_instrument_offsets(config, "pipette", captures)
+        assert result["instruments"]["stirrer_1"] == config["instruments"]["stirrer_1"]
+        assert result["instruments"]["camera"]["offset_x"] == 65
+
+    def test_deck_mounted_cannot_be_offset_reference(self):
+        from cubos.gantry.offset_calibration import calibrate_instrument_offsets
+
+        with pytest.raises(ValueError, match="reference"):
+            calibrate_instrument_offsets(
+                self._offset_config(), "stirrer_1",
+                {"pipette": {"x": 1, "y": 1, "z": 1}, "stirrer_1": {"x": 1, "y": 1, "z": 1}},
+            )
