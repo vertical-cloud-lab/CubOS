@@ -5,6 +5,7 @@ import type { GantryConfig, GantryPosition, GantryResponse } from "../../types";
 import * as theme from "../../theme";
 import JogPanel from "./JogPanel";
 import CameraPreview from "./CameraPreview";
+import { headInstrumentNames, isDeckMountedType } from "./instrumentMount";
 
 type Capture = { x: number; y: number; z: number; tip_length_mm: number; stand_off_mm?: number };
 interface Props {
@@ -23,7 +24,7 @@ export default function InstrumentOffsetCalibrationModal(props: Props) {
 function OffsetCalibration({ gantry, position, isRunning = false, onClose, onSaveCalibrated }: Props & { gantry: GantryResponse }) {
   const [snapshot] = useState(() => structuredClone(gantry));
   const config = snapshot.config;
-  const names = Object.keys(config.instruments).filter(name => config.instruments[name].type !== "lighting");
+  const names = headInstrumentNames(config.instruments).filter(name => config.instruments[name].type !== "lighting");
   const contacts = names.filter(name => config.instruments[name].type !== "camera");
   const [reference, setReference] = useState(contacts[0] ?? "");
   const [confirmed, setConfirmed] = useState(false);
@@ -150,7 +151,7 @@ function OffsetCalibration({ gantry, position, isRunning = false, onClose, onSav
         setPreview(await gantryApi.previewInstrumentOffsets({ config, reference_instrument: reference, captures }));
       })}>Review offsets</button>
       {preview && <><p style={instructions}>Saving creates a copy and keeps the current connection unchanged. Select the saved configuration and reconnect explicitly before using the new offsets.</p><table style={{ width: "100%", margin: "12px 0", fontSize: 12 }}><thead><tr><th>Instrument</th><th>X offset</th><th>Y offset</th><th>Depth (mm)</th></tr></thead><tbody>
-        {Object.entries(preview.instruments).map(([name, entry]) => <tr key={name}><td>{name}{name === reference ? " (preserved)" : ""}</td><td>{entry.offset_x}</td><td>{entry.offset_y}</td><td>{entry.depth ?? 0}</td></tr>)}
+        {Object.entries(preview.instruments).filter(([, entry]) => !isDeckMountedType(entry.type)).map(([name, entry]) => <tr key={name}><td>{name}{name === reference ? " (preserved)" : ""}</td><td>{entry.offset_x}</td><td>{entry.offset_y}</td><td>{entry.depth ?? 0}</td></tr>)}
       </tbody></table><label style={field}>Save configuration as<input style={theme.input} value={output} disabled={busy} onChange={event => setOutput(event.target.value)} /></label>
         {output.trim() === snapshot.filename && <p role="alert" style={theme.notice.warning}>Choose a new filename to preserve the connected configuration.</p>}
         <button style={theme.btn.primary} disabled={locked || !confirmed || !output.trim() || output.trim() === snapshot.filename} onClick={() => run(async () => {
