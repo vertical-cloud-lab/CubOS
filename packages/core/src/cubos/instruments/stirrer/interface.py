@@ -31,7 +31,7 @@ from typing import Optional
 
 from cubos.instruments.base_instrument import BaseInstrument
 from cubos.instruments.stirrer.exceptions import StirrerConfigError
-from cubos.instruments.stirrer.models import StirrerStatus
+from cubos.instruments.stirrer.models import StirrerParams
 
 
 class StirrerInstrument(BaseInstrument):
@@ -68,11 +68,11 @@ class StirrerInstrument(BaseInstrument):
         """
 
     @abstractmethod
-    def get_stirrer_params(self) -> StirrerStatus:
+    def get_stirrer_params(self) -> StirrerParams:
         """Read the target, setpoint, measured speed, duty, stall flag and time left."""
 
     @abstractmethod
-    def wait_until_stopped(self, timeout: float) -> StirrerStatus:
+    def wait_until_stopped(self, timeout: float) -> StirrerParams:
         """Block until a timed stir has ended (or *timeout* s pass).
 
         Raises :class:`StirrerTimeoutError` if it is still running then.

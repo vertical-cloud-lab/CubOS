@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 from cubos.instruments.stirrer.interface import StirrerInstrument
-from cubos.instruments.stirrer.models import StirrerStatus
+from cubos.instruments.stirrer.models import StirrerParams
 from cubos.instruments.stirrer.vendors._sim import SimulatedStirrer
 
 
@@ -51,10 +51,10 @@ class MockStirrer(StirrerInstrument):
         self.actuation_log.append(entry)
         return self._sim.set(float(rpm), float(seconds) if seconds is not None else None)
 
-    def get_stirrer_params(self) -> StirrerStatus:
+    def get_stirrer_params(self) -> StirrerParams:
         return self._sim.status()
 
-    def wait_until_stopped(self, timeout: float) -> StirrerStatus:
+    def wait_until_stopped(self, timeout: float) -> StirrerParams:
         self.actuation_log.append("wait_until_stopped")
         self._sim.finish_timed_run()
         return self._sim.status()

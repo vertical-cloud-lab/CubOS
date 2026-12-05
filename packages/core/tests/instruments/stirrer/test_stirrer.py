@@ -17,6 +17,7 @@ from cubos.instruments.registry import (
     get_mount,
     is_deck_mounted,
 )
+from cubos.instruments.stirrer import StirrerParams
 from cubos.instruments.stirrer.exceptions import (
     StirrerConfigError,
     StirrerConnectionError,
@@ -164,11 +165,12 @@ class TestPawduinoStirrer:
 
     def test_get_stirrer_params_sends_31_and_parses(self):
         stirrer, _ = _linked_stirrer([STATUS_RUNNING])
-        status = stirrer.get_stirrer_params()
-        assert status.target_rpm == 600 and status.rpm == 290.0
-        assert status.duty == pytest.approx(0.412)
-        assert status.seconds_left is None and not status.stalled
-        assert status.running
+        params = stirrer.get_stirrer_params()
+        assert isinstance(params, StirrerParams)
+        assert params.target_rpm == 600 and params.rpm == 290.0
+        assert params.duty == pytest.approx(0.412)
+        assert params.seconds_left is None and not params.stalled
+        assert params.running
 
     def test_set_stirrer_params_zero_sends_30_0_then_31(self):
         stirrer, ser = _linked_stirrer(['OK:{"msg":"Stirrer off"}', STATUS_STOPPED])
@@ -228,6 +230,9 @@ class TestHighLevelCalls:
     def test_interface_declares_both(self):
         abstract = StirrerInstrument.__abstractmethods__
         assert {"set_stirrer_params", "get_stirrer_params"} <= abstract
+
+    def test_get_stirrer_params_returns_stirrer_params(self):
+        assert isinstance(MockStirrer().get_stirrer_params(), StirrerParams)
 
     def test_stop_is_set_stirrer_params_zero(self):
         stirrer = MockStirrer()

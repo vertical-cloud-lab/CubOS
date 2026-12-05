@@ -7,8 +7,8 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class StirrerStatus(BaseModel):
-    """One status reading from a stirrer.
+class StirrerParams(BaseModel):
+    """A stirrer's parameters as read back by ``get_stirrer_params()``.
 
     ``target_rpm`` is what was asked for (after the vendor's clamp; 0 when
     stopped), ``setpoint_rpm`` the ramped value the speed loop is chasing,
