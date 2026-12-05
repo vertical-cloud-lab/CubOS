@@ -17,6 +17,7 @@ import {
   type ZCalibrationResult,
 } from "./calibrationMath";
 import { createJogPacer, jogPaceMs } from "./jogPacing";
+import { headInstrumentNames } from "./instrumentMount";
 import { hasGantryAlarm, isGantryHoming, isVerifiedIdle } from "./gantryAlarm";
 import { useCalibrationAutoRecovery } from "../../hooks/useCalibrationAutoRecovery";
 import { useLimitRecoveryContext } from "../../hooks/useLimitRecoveryContext";
@@ -112,7 +113,7 @@ export default function CalibrationWizard({
 
   const filename = gantry?.filename ?? "";
   const config = gantry?.config ?? null;
-  const instruments = useMemo(() => Object.keys(config?.instruments ?? {}), [config]);
+  const instruments = useMemo(() => headInstrumentNames(config?.instruments), [config]);
   const followCameraInstruments = useMemo(
     () => instruments.filter((name) => isFollowCameraInstrument(config?.instruments[name]?.type)),
     [config, instruments],

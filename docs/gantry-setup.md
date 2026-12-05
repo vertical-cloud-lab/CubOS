@@ -52,7 +52,7 @@ instruments:
   attached.
 
 Supported types: `asmi`, `capper`, `filmetrics`, `lighting`, `pipette`,
-`potentiostat`, `uv_curing`, `uvvis_ccs`, `camera`, `mounted_tool`.
+`potentiostat`, `stirrer`, `uv_curing`, `uvvis_ccs`, `camera`, `mounted_tool`.
 
 Every instrument entry accepts these shared fields:
 
@@ -323,6 +323,31 @@ releases, retracts, and checks normally. If the sensor still sees the cap, the
 retry engages and moves from centre to `+value` in Y, then `-value`, then back
 to centre before retracting and checking again. The shimmy is never performed
 during decapping or after a successful first capping attempt.
+
+**`stirrer` / `pawduino`** — a magnetic stir module that sits on the deck
+under a vial and runs off the same Arduino as the capper and pipette (same
+`port`). Its registry type is `mount: deck`: it doesn't ride on the head, so
+the entry has no `offset_x`, `offset_y`, `depth` or `motion_envelope` (the
+loader refuses them), and calibration skips it. If motion planning should
+avoid the module's body, add it to the deck file as a `wall`. It is driven by
+the [`stir` command](protocol-yaml.md#stir), and every stirrer is stopped at
+the end of a run. The firmware commands it needs, and a pointer to the
+module's build guide, are in
+`packages/core/src/cubos/instruments/stirrer/vendors/pawduino_firmware/`:
+
+```yaml
+instruments:
+  stirrer_1:
+    type: stirrer
+    vendor: pawduino
+    port: "COM8"
+    offline: true
+    status_poll_s: 1.0
+```
+
+`status_poll_s` is optional: while the stirrer runs, its status is read that
+often and logged. `vendor: mock` simulates the firmware's speed ramp for dry
+runs.
 
 **`mounted_tool` / `mount_only`** — any other passive mounted tool tracked
 for offsets only (no actuation, no sensor):

@@ -126,6 +126,8 @@ calibration, so that reference must already be calibrated.
    each other contact tool to that same mark and record it.
 5. For a camera, center its view on the mark and enter its reference-point
    distance above the mark. Co-mounted lighting follows the camera.
+   Deck-mounted instruments, such as a stirrer, aren't listed: they don't ride
+   on the head, so they have no offsets.
 6. Review the calculated offsets and save a new gantry config. Saving does not
    reconnect or initialize hardware. Finish positioning the tools, then explicitly
    select and reconnect with the saved config before using its offsets. Tool type,
@@ -378,7 +380,10 @@ connection and has no `--port` flag.
 11. For an RPi camera, center the camera over the same block mark, press Enter,
    then measure and enter the height from the calibration block top to the
    camera reference point. Lighting instruments have no step of their own —
-   they are co-mounted with the camera and reuse its calibration.
+   they are co-mounted with the camera and reuse its calibration. Nor do
+   deck-mounted instruments (`mount: deck` in the registry, such as a stirrer):
+   they don't ride on the head, so the script leaves them out and doesn't count
+   them when choosing the single- or multi-instrument flow.
 12. For pipette setups, jog the pipette to the center reference point on the
    block when prompted.
 13. Let the script compute each instrument's offsets.
