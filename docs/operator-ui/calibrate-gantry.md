@@ -18,6 +18,8 @@ height ready. The wizard connects and homes the gantry in its **Home** step.
 ![Current calibration wizard: step list, output file, leftmost and lowest instruments, and Continue](../images/operator-ui/wizard-prepare-current.png)
 
 1. **Step list.** Seven steps for multiple instruments; five for one.
+   Deck-mounted instruments, such as a stirrer, don't count: they don't ride
+   on the head, so the wizard leaves them out.
 2. **Output YAML.** The settings file to save. Use a new filename to keep
    your original file.
 3. **Leftmost instrument.** On a multi-instrument machine, choose the
