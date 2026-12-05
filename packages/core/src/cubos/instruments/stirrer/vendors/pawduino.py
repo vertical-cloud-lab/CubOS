@@ -1,7 +1,8 @@
 """Pawduino magnetic stirrer: the VCL stir module on the PANDA Arduino.
 
-The two high-level calls each send one firmware command (byu-vcl
-``cubos/firmware/panda-arduino-stirrer.patch``):
+The two high-level calls each send one firmware command. The firmware, and
+where to find the module's build guide, are in ``pawduino_firmware/`` next to
+this file:
 
 * :meth:`PawduinoStirrer.set_stirrer_params` sends ``30,<rpm>[,<seconds>]``:
   stir at *rpm* (the firmware clamps 100-2000); with *seconds* the firmware
