@@ -88,8 +88,8 @@ def stir(
             return
         stirrer.set_stirrer_params(rpm, seconds)
         if blocking:
-            status = stirrer.wait_until_stopped(float(seconds) + _WAIT_MARGIN_S)
-            if status.stalled:
+            params = stirrer.wait_until_stopped(float(seconds) + _WAIT_MARGIN_S)
+            if params.stalled:
                 context.logger.warning(
                     "stir: %s stalled during the stir and stopped itself.", instrument,
                 )

@@ -8,7 +8,7 @@ from cubos.instruments.stirrer.exceptions import (
     StirrerTimeoutError,
 )
 from cubos.instruments.stirrer.interface import StirrerInstrument
-from cubos.instruments.stirrer.models import StirrerStatus
+from cubos.instruments.stirrer.models import StirrerParams
 
 __all__ = [
     "StirrerCommandError",
@@ -16,6 +16,6 @@ __all__ = [
     "StirrerConnectionError",
     "StirrerError",
     "StirrerInstrument",
-    "StirrerStatus",
+    "StirrerParams",
     "StirrerTimeoutError",
 ]

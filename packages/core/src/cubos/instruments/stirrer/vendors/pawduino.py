@@ -42,21 +42,21 @@ from cubos.instruments.stirrer.exceptions import (
     StirrerTimeoutError,
 )
 from cubos.instruments.stirrer.interface import StirrerInstrument
-from cubos.instruments.stirrer.models import StirrerStatus
+from cubos.instruments.stirrer.models import StirrerParams
 from cubos.instruments.stirrer.vendors._sim import SimulatedStirrer
 
 _CMD_STIR = 30
 _CMD_STIR_STATUS = 31
 
 
-def parse_status(reply: str) -> StirrerStatus:
-    """Parse a ``31`` reply into a :class:`StirrerStatus`."""
+def parse_status(reply: str) -> StirrerParams:
+    """Parse a ``31`` reply into a :class:`StirrerParams`."""
     try:
         body = json.loads(reply.split(":", 1)[1])
     except (IndexError, ValueError) as exc:
         raise StirrerCommandError(f"Unparseable stirrer status {reply!r}") from exc
     left = float(body.get("left_s", -1))
-    return StirrerStatus(
+    return StirrerParams(
         target_rpm=float(body.get("target", 0)),
         setpoint_rpm=float(body.get("setpoint", 0)),
         rpm=float(body.get("rpm", 0)),
@@ -102,7 +102,7 @@ class PawduinoStirrer(StirrerInstrument):
         self._poller: Optional[threading.Thread] = None
         self._poll_stop = threading.Event()
         #: (monotonic time, status) for every reading taken, in order.
-        self.readings: List[Tuple[float, StirrerStatus]] = []
+        self.readings: List[Tuple[float, StirrerParams]] = []
 
     # -- BaseInstrument interface -------------------------------------------
 
@@ -185,7 +185,7 @@ class PawduinoStirrer(StirrerInstrument):
         self._start_poller()
         return target
 
-    def get_stirrer_params(self) -> StirrerStatus:
+    def get_stirrer_params(self) -> StirrerParams:
         """Firmware command ``31``: the stirrer's current status."""
         if self._offline:
             status = self._sim.status()
@@ -194,7 +194,7 @@ class PawduinoStirrer(StirrerInstrument):
         self.readings.append((time.monotonic(), status))
         return status
 
-    def wait_until_stopped(self, timeout: float) -> StirrerStatus:
+    def wait_until_stopped(self, timeout: float) -> StirrerParams:
         if self._offline:
             self._sim.finish_timed_run()
             return self.get_stirrer_params()
@@ -216,7 +216,7 @@ class PawduinoStirrer(StirrerInstrument):
 
     # -- Status polling -------------------------------------------------------
 
-    def _log_status(self, s: StirrerStatus) -> None:
+    def _log_status(self, s: StirrerParams) -> None:
         self.logger.info(
             "Stirrer status: rpm %.0f, setpoint %.0f, target %.0f, duty %.3f%s%s",
             s.rpm, s.setpoint_rpm, s.target_rpm, s.duty,

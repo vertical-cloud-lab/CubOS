@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from typing import Callable, Optional
 
-from cubos.instruments.stirrer.models import StirrerStatus
+from cubos.instruments.stirrer.models import StirrerParams
 
 RAMP_RPM_PER_S = 100.0
 START_RPM = 100.0
@@ -43,15 +43,15 @@ class SimulatedStirrer:
         if self._stop_at is not None:
             self.stop()
 
-    def status(self) -> StirrerStatus:
+    def status(self) -> StirrerParams:
         now = self._clock()
         if self._stop_at is not None and now >= self._stop_at:
             self.stop()
         if self.target <= 0:
-            return StirrerStatus()
+            return StirrerParams()
         setpoint = min(self.target, START_RPM + RAMP_RPM_PER_S * (now - self._t_start))
         left = None if self._stop_at is None else max(0.0, self._stop_at - now)
-        return StirrerStatus(
+        return StirrerParams(
             target_rpm=self.target, setpoint_rpm=setpoint, rpm=setpoint,
             duty=round(0.3 + 0.3 * setpoint / max(self.target, 1.0), 3),
             stalled=False, seconds_left=left,
