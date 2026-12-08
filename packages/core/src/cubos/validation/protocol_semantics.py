@@ -457,6 +457,10 @@ def _validate_pipette_engage(
     action = (target_x, target_y, action_abs)
     safe_z = _resolved_safe_z(gantry)
     if safe_z is not None:
+        # byu-vcl: mirror InstrumentedGantry.move_to_labware: a tip-extended
+        # pipette hovers/travels at the highest carriage-reachable plane when
+        # safe_z itself is out of reach.
+        safe_z = gantry.hover_z("pipette", tip_extension=tip_extension)
         safe_pose = (target_x, target_y, safe_z)
         violations.extend(_validate_gantry_waypoint(
             step_index=step_index,
@@ -948,6 +952,7 @@ def _validate_measure_command(
     action = (target_x, target_y, action_abs)
     safe_z = _resolved_safe_z(gantry)
     if safe_z is not None:
+        safe_z = gantry.hover_z(instrument, tip_extension=tip_ext)  # byu-vcl
         safe_pose = (target_x, target_y, safe_z)
         violations.extend(_validate_gantry_waypoint(
             step_index=step_index,
@@ -1219,6 +1224,7 @@ def _validate_move_waypoints(
                     "to be configured.",
                 ))
                 return violations
+            safe_z = gantry.hover_z(instrument, tip_extension=tip_ext)  # byu-vcl
             target = (coord.x, coord.y, safe_z)
             target_label = f"move safe_z for {position!r}"
             transit_z = safe_z

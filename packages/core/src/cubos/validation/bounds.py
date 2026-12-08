@@ -188,7 +188,7 @@ def _append_engage_targets(
         instrument=instrument,
         x=x,
         y=y,
-        z=gantry.resolved_safe_z,
+        z=gantry.hover_z(instrument, tip_extension=tip_extension),
         tip_extension=tip_extension,
     )
     _append_target(
@@ -292,7 +292,14 @@ def _append_move_targets(
             instrument=instrument,
             x=coord.x + x_offset,
             y=coord.y + y_offset,
-            z=gantry.resolved_safe_z,
+            # byu-vcl: without deck planning, move_to_labware hovers a deep
+            # (tipped) tool point at the highest reachable plane when safe_z
+            # is out of reach; validate the plane it will actually use.
+            z=(
+                gantry.resolved_safe_z
+                if deck.planning_enabled
+                else gantry.hover_z(instrument, tip_extension=tip_ext)
+            ),
             tip_extension=tip_ext,
             carriage_z=planned_carriage_z,
         )
@@ -424,7 +431,7 @@ def _append_rinse_targets(
         return
     coord = deck.resolve_coordinate(vial)
     for suffix in ("safe_z", "action_z"):
-        z = gantry.resolved_safe_z if suffix == "safe_z" else coord.z + float(height)
+        z = gantry.hover_z(instrument) if suffix == "safe_z" else coord.z + float(height)
         _append_target(
             targets, target=vial, suffix=suffix, instrument=instrument,
             x=coord.x, y=coord.y, z=z,
@@ -480,7 +487,7 @@ def _append_scan_targets(
                 instrument=instrument,
                 x=well.x + x_offset,
                 y=well.y + y_offset,
-                z=gantry.resolved_safe_z,
+                z=gantry.hover_z(instrument, tip_extension=tip_ext),
                 tip_extension=tip_ext,
             )
         _append_target(

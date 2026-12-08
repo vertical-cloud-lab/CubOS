@@ -213,7 +213,34 @@ class InstrumentedGantry:
         instr = self._resolve_instrument(instrument)
         x, y, z = self._resolve_position(labware)
         self._validate_finite_xyz(x, y, z, instr.name)
-        self.move(instr, (x, y, self.safe_z), travel_z=self.multi_tool_safe_travel_z(instr))
+        travel_z = self.multi_tool_safe_travel_z(instr)
+        hover_z = float(self.safe_z)
+        ceiling = self._gantry_z_ceiling()
+        if ceiling is not None:
+            reach_limit = ceiling - self._effective_depth(instr)
+            if reach_limit < hover_z:
+                # A deep tool point (a pipette carrying a disposable tip)
+                # can sit so far below the carriage that putting it at
+                # safe_z would need gantry Z above working_volume.z_max.
+                # Hover at the highest plane the carriage can actually
+                # reach instead of commanding an out-of-travel Z. Warn
+                # loudly: the tool point then crosses the deck BELOW
+                # safe_z, and offline validation models only the machine's
+                # fixed structures, not labware heights.
+                self.logger.warning(
+                    "%s cannot reach safe_z %.3f (tool point rides %.3f "
+                    "below the carriage; ceiling %.3f). Hovering/traveling "
+                    "at %.3f instead - confirm this plane clears all deck "
+                    "contents.",
+                    instr.name, hover_z, self._effective_depth(instr),
+                    ceiling, reach_limit,
+                )
+                hover_z = reach_limit
+                if travel_z is not None:
+                    travel_z = min(travel_z, reach_limit)
+                else:
+                    travel_z = reach_limit
+        self.move(instr, (x, y, hover_z), travel_z=travel_z)
 
     def multi_tool_safe_travel_z(
         self, instrument: str | BaseInstrument,

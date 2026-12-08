@@ -317,7 +317,7 @@ def test_pickup_requires_explicit_tip_slot():
     assert any("must include an explicit tip slot" in v.message for v in violations)
 
 
-def test_attached_tip_extension_is_checked_against_working_volume_by_semantics():
+def test_attached_tip_extension_clamps_hover_in_semantics():
     protocol = _protocol(
         _step(0, "pick_up_tip", position="tips.A1"),
         _step(
@@ -330,7 +330,11 @@ def test_attached_tip_extension_is_checked_against_working_volume_by_semantics()
     )
 
     # Cub XL Sterling-like Z geometry: safe_z 85 plus mounted pipette
-    # depth -17 plus a 59.3 mm attached tip requires gantry z=127.3.
+    # depth -17 plus a 59.3 mm attached tip would need gantry z=127.3.
+    # LOCAL PATCH (hover-clamp): rather than flag that as unreachable, the
+    # hover is clamped to the highest carriage-reachable plane, so an
+    # otherwise-valid protocol stays runnable on a machine whose Z travel
+    # cannot lift a tipped tool point all the way to safe_z.
     violations = validate_protocol_semantics(
         protocol,
         _board(depth=-17.0),
@@ -338,10 +342,13 @@ def test_attached_tip_extension_is_checked_against_working_volume_by_semantics()
         _gantry(z_max=127.0, safe_z=85.0, x_max=293.0, y_max=264.0),
     )
 
-    assert any("safe_z" in v.message and "outside working volume" in v.message for v in violations)
+    assert not any(
+        "safe_z" in v.message and "outside working volume" in v.message
+        for v in violations
+    )
 
 
-def test_attached_tip_extension_is_checked_by_protocol_motion_bounds():
+def test_attached_tip_extension_clamps_hover_in_protocol_motion_bounds():
     protocol = _protocol(
         _step(0, "pick_up_tip", position="tips.A1"),
         _step(
@@ -353,6 +360,8 @@ def test_attached_tip_extension_is_checked_by_protocol_motion_bounds():
         ),
     )
 
+    # LOCAL PATCH (hover-clamp): same geometry as the semantics test above;
+    # the clamped hover is in bounds, so nothing is flagged on z_max.
     violations = validate_protocol_motion_bounds(
         _gantry(z_max=127.0, safe_z=85.0, x_max=293.0, y_max=264.0),
         protocol,
@@ -360,7 +369,7 @@ def test_attached_tip_extension_is_checked_by_protocol_motion_bounds():
         _board(depth=-17.0),
     )
 
-    assert any(
+    assert not any(
         violation.instrument_name == "pipette"
         and violation.axis == "z"
         and violation.bound_name == "z_max"
