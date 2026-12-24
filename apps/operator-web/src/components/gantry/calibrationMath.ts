@@ -1,4 +1,5 @@
 import type { FinalizeOriginResponse, GantryConfig, WorkingVolume } from "../../types";
+import { isDeckMountedType } from "./instrumentMount";
 
 type CapturedPosition = {
   x: number;
@@ -205,8 +206,10 @@ export function buildCalibratedConfig({
     max_travel_z: maxTravel.z,
   };
 
-  if (!isMulti && instruments.length === 1) {
-    const name = instruments[0];
+  const headInstruments = instruments.filter((name) => !isDeckMountedType(next.instruments[name]?.type));
+
+  if (!isMulti && headInstruments.length === 1) {
+    const name = headInstruments[0];
     if (next.instruments[name]?.type === "pipette") {
       next.instruments[name].depth = -requireFinite(tipLengths?.[name] ?? 0, `${name} tip length`);
     }
@@ -218,7 +221,7 @@ export function buildCalibratedConfig({
     if (!reference || !lowest) {
       throw new Error("Reference and lowest instrument positions are required.");
     }
-    for (const name of instruments) {
+    for (const name of headInstruments) {
       const coords = instrumentPositions[name];
       if (!coords || !next.instruments[name]) continue;
       if (next.instruments[name].type === "lighting") continue;

@@ -33,6 +33,7 @@ EXPECTED_TYPES = [
     "mounted_tool",
     "pipette",
     "potentiostat",
+    "stirrer",
     "uv_curing",
     "uvvis_ccs",
 ]
@@ -187,7 +188,10 @@ class TestLoadRegistry:
         registry = load_registry()
         for type_key, entry in registry["instruments"].items():
             assert "interface" in entry, f"{type_key} missing interface"
-            assert entry.get("calibration_mode") in {"contact", "non_contact", "follow_camera"}
+            assert entry.get("mount", "head") in {"head", "deck"}
+            if entry.get("mount", "head") == "head":
+                # A deck-mounted type has nothing on the head to calibrate.
+                assert entry.get("calibration_mode") in {"contact", "non_contact", "follow_camera"}
             assert "vendors" in entry, f"{type_key} missing vendors"
             assert len(entry["vendors"]) > 0, f"{type_key} has empty vendors"
             for vendor_key, vendor in entry["vendors"].items():

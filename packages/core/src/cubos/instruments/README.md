@@ -14,13 +14,15 @@ that pair to choose the concrete class.
 | `mounted_tool/` | `mount_only` | Mounted non-instrumented tool | Calibration-only stand-in for physical tools without control code |
 | `pipette/` | `opentrons`, `sartorius` | OT-2 / Flex pipettes; Sartorius Picus 2 | `opentrons` drives a CubOS stepper on a bare pipette body via Arduino serial (Pawduino firmware) and commands plunger millimetres; `sartorius` commands microlitres to the pipette's own controller over USB serial |
 | `potentiostat/` | `admiral` | Admiral potentiostat | Squidstat Python SDK |
+| `stirrer/` | `pawduino`, `mock` | Magnetic stir module | Deck-mounted (`mount: deck` in `registry.yaml`): no offsets, skipped by calibration and motion planning. Driven by `stir` and stopped at run end. `pawduino` needs firmware commands `30`/`31`: see `stirrer/vendors/pawduino_firmware/`, which also points to the module's build guide |
 | `uv_curing/` | `excelitas` | OmniCure S1500 PRO | UV curing system via RS-232 serial |
 | `uvvis_ccs/` | `thorlabs` | CCS100 / CCS175 / CCS200 | Compact CCD spectrometer for UV-Vis spectroscopy |
 
 ## Shared Pawduino serial link
 
 The PANDA-family Arduino serves several instruments over one serial port
-(capper electromagnet + line-break sensor, pipette plunger, imaging lights).
+(capper electromagnet + line-break sensor, pipette plunger, imaging lights,
+magnetic stirrer).
 Drivers must never open the port themselves: opening it toggles DTR and
 resets the board mid-session, and interleaved reads steal each other's
 responses. Instead every Pawduino-backed driver acquires

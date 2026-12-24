@@ -1,5 +1,7 @@
 # Supported instrument types, vendor implementations, and calibration metadata.
 # Gantry YAML selects a generic `type` plus a concrete `vendor`.
+# `mount` is `head` (the default: the instrument rides on the gantry head) or
+# `deck` (it sits on the deck, e.g. a stirrer under a vial).
 
 instruments:
   asmi:
@@ -97,6 +99,20 @@ instruments:
       nano_text:
         module: cubos.instruments.lighting.vendors.nano_text
         class_name: NanoTextLighting
+
+  stirrer:
+    interface: cubos.instruments.stirrer.interface.StirrerInstrument
+    # Deck-mounted: sits under labware and never rides on the head. Head
+    # geometry (bounds, home pose, calibration, motion targets) skips it, and
+    # its gantry entry may not set offset_x / offset_y / depth.
+    mount: deck
+    vendors:
+      pawduino:
+        module: cubos.instruments.stirrer.vendors.pawduino
+        class_name: PawduinoStirrer
+      mock:
+        module: cubos.instruments.stirrer.vendors.mock
+        class_name: MockStirrer
 
   mounted_tool:
     interface: cubos.instruments.mounted_tool.interface.MountedToolInstrument

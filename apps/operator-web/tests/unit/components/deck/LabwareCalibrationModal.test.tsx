@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LabwareCalibrationModal from "../../../../src/components/deck/LabwareCalibrationModal";
@@ -7,6 +7,7 @@ import type {
   DeckResponse,
   GantryPosition,
   GantryResponse,
+  InstrumentConfig,
   LabwareConfig,
   TipRackConfig,
   VialConfig,
@@ -327,6 +328,25 @@ describe("LabwareCalibrationModal", () => {
       />,
     );
     expect(screen.queryByLabelText("Reference instrument")).not.toBeInTheDocument();
+  });
+
+  it("never counts or offers a deck-mounted stirrer as the reference instrument", async () => {
+    const user = userEvent.setup();
+    const withStirrer = (gantry: GantryResponse): GantryResponse => ({ ...gantry, config: { ...gantry.config, instruments: {
+      stirrer_1: { type: "stirrer", vendor: "pawduino", port: "/dev/ttyACM0" } as unknown as InstrumentConfig,
+      ...gantry.config.instruments,
+    } } });
+    const modal = (gantry: GantryResponse) => <LabwareCalibrationModal open onClose={() => undefined}
+      deck={deckResponse()} gantry={gantry} position={position()} onSaveDeck={async () => undefined} />;
+    const { rerender } = render(modal(withStirrer(gantryResponse(false))));
+
+    expect(screen.queryByLabelText("Reference instrument")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Labware type"), "well_plate");
+    expect(screen.getByText("camera (camera)")).toBeInTheDocument();
+
+    rerender(modal(withStirrer(gantryResponse(true))));
+    expect(within(screen.getByLabelText("Reference instrument")).getAllByRole("option").map((option) => option.textContent))
+      .toEqual(["camera (camera)", "pipette (pipette)"]);
   });
 
   it("offers tip options for pipettes and defaults the tip length from the deck's tip rack", async () => {

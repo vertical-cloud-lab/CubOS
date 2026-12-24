@@ -8,6 +8,7 @@ from typing import Any, Iterable, Mapping
 
 from cubos.deck.labware.tip_rack import TipRack, resolve_tip_rack_slot
 from cubos.deck.labware.well_plate import WellPlate
+from cubos.instruments.base_instrument import is_deck_mounted_instrument
 from cubos.instruments.camera.interface import CameraInstrument
 from cubos.motion_planning import (
     AABB,
@@ -990,12 +991,19 @@ def _build_scene_from_context(
 
     envelopes: list[ToolEnvelope] = []
     configured = getattr(context.gantry, "motion_envelopes", {})
-    missing = sorted(set(context.gantry.instruments) - set(configured))
+    # Deck-mounted instruments (a stirrer) never ride on the head: they have
+    # no envelope and are not part of the moving tool geometry.
+    head_tools = {
+        name: instrument
+        for name, instrument in context.gantry.instruments.items()
+        if not is_deck_mounted_instrument(instrument)
+    }
+    missing = sorted(set(head_tools) - set(configured))
     if missing:
         raise InvalidGeometryError(
             f"Planning-enabled gantry is missing motion_envelope for mounted tools {missing}."
         )
-    for name, instrument in context.gantry.instruments.items():
+    for name, instrument in head_tools.items():
         raw = configured[name]
         tcp = Point3D(instrument.offset_x, instrument.offset_y, -instrument.depth)
         envelopes.append(ToolEnvelope(

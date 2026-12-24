@@ -4,7 +4,7 @@ Importing this package triggers all @protocol_command decorators,
 populating the CommandRegistry.
 """
 
-from . import camera, capper, cure, home, lights, measure, move, pause, pipette, rinse, scan  # noqa: F401 -- side-effect imports for registration
+from . import camera, capper, cure, home, lights, measure, move, pause, pipette, rinse, scan, stir  # noqa: F401 -- side-effect imports for registration
 
 __all__ = [
     "camera",
@@ -18,4 +18,5 @@ __all__ = [
     "pipette",
     "rinse",
     "scan",
+    "stir",
 ]

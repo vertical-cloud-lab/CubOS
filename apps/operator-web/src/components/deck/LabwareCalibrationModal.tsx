@@ -17,6 +17,7 @@ import CameraPreview from "../gantry/CameraPreview";
 import LimitRecoveryControls from "../gantry/LimitRecoveryControls";
 import { createJogPacer, jogPaceMs } from "../gantry/jogPacing";
 import { hasGantryAlarm, isGantryHoming, isVerifiedIdle } from "../gantry/gantryAlarm";
+import { isDeckMountedType } from "../gantry/instrumentMount";
 import { useCalibrationAutoRecovery } from "../../hooks/useCalibrationAutoRecovery";
 
 interface Props {
@@ -272,7 +273,7 @@ export default function LabwareCalibrationModal({
   const selectedLabel = selectedItem?.key ?? (selectedTemplate ? `new ${selectedTemplate.label}` : null);
 
   const instruments = useMemo(
-    () => Object.entries(gantry?.config.instruments ?? {}),
+    () => Object.entries(gantry?.config.instruments ?? {}).filter(([, entry]) => !isDeckMountedType(entry.type)),
     [gantry],
   );
   const isMulti = instruments.length > 1;

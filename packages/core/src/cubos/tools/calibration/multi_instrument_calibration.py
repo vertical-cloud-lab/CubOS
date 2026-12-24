@@ -21,7 +21,7 @@ sys.path.insert(0, str(project_root / "src"))
 from cubos.gantry import Gantry, load_gantry_from_yaml  # noqa: E402
 from cubos.gantry.gantry_config import OriginPolicy  # noqa: E402
 from cubos.gantry.origin import validate_working_volume_origin  # noqa: E402
-from cubos.instruments.registry import get_calibration_mode  # noqa: E402
+from cubos.instruments.registry import get_calibration_mode, is_deck_mounted  # noqa: E402
 from cubos.tools.calibration.single_instrument_calibration import (  # noqa: E402
     _assert_near_xyz,
     _apply_calibration_grbl_baseline,
@@ -253,10 +253,23 @@ def _validate_instrument_names(
 
 
 def _instrument_names(raw_config: dict[str, Any]) -> tuple[str, ...]:
+    """Head-mounted instruments only: a deck-mounted one has nothing to calibrate."""
     instruments = raw_config.get("instruments")
     if not isinstance(instruments, dict) or not instruments:
         raise ValueError("Gantry YAML must define top-level instruments to calibrate.")
-    return tuple(instruments.keys())
+    return tuple(
+        name for name in instruments
+        if not _is_deck_mounted_entry(instruments[name])
+    )
+
+
+def _is_deck_mounted_entry(entry: Any) -> bool:
+    if not isinstance(entry, dict) or entry.get("type") is None:
+        return False
+    try:
+        return is_deck_mounted(str(entry["type"]))
+    except ValueError:                  # unknown type: let validation report it
+        return False
 
 
 def _instrument_type(raw_config: dict[str, Any], name: str) -> str | None:

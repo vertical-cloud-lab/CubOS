@@ -1,0 +1,104 @@
+diff --git a/include/Interface.h b/include/Interface.h
+index d214fe9..59e6120 100644
+--- a/include/Interface.h
++++ b/include/Interface.h
+@@ -34,7 +34,9 @@ enum CommandCodes
+     CMD_CONTACT_ON_20 = 25,
+     CMD_CONTACT_ON_10 = 26,
+     CMD_CONTACT_ON_5 = 27,
+-    CMD_EMAG_ON_GRAB = 28
++    CMD_EMAG_ON_GRAB = 28,
++    CMD_STIR = 30,                  // [VCL] magnetic stirrer: rpm[, seconds]; rpm 0 stops
++    CMD_STIR_STATUS = 31            // [VCL] magnetic stirrer: target, rpm, duty, stalled
+ };
+ 
+ // Response codes are kept for backward compatibility and internal use
+diff --git a/src/Interface.cpp b/src/Interface.cpp
+index 1f563ee..a7a6795 100644
+--- a/src/Interface.cpp
++++ b/src/Interface.cpp
+@@ -3,6 +3,7 @@
+ #include "Magnet.h"
+ #include "LineBreak.h"
+ #include "Pipette.h"
++#include "Stirrer.h"
+ 
+ void setupInterface()
+ {
+@@ -358,6 +359,24 @@ void processCommands()
+             break;
+ 
+             
++        case CMD_STIR:
++            // [VCL] Usage: CMD_STIR,<rpm>[,<seconds>]
++            //   rpm 0 stops. rpm is clamped to 100-2000. With seconds, the
++            //   stirrer stops itself after that long; without, it runs until
++            //   told to stop or the board resets (opening the port resets it).
++            if (argCount < 1) {
++                sendJsonErrorResponse("Missing stir rpm");
++            } else {
++                const float seconds = (argCount > 1 && args[1] > 0) ? args[1] : 0.0f;
++                const float rpmSet = setStirrer(args[0], seconds);
++                sendJsonResponse(true, rpmSet > 0 ? "Stirring" : "Stirrer off", rpmSet, seconds);
++            }
++            break;
++
++        case CMD_STIR_STATUS:
++            sendStirrerStatusResponse();
++            break;
++
+         case CMD_MOVE_RELATIVE:
+             if (argCount < 3) {
+                 sendJsonErrorResponse("Missing relative move arguments (direction, steps, velocity)");
+diff --git a/src/Pipette.cpp b/src/Pipette.cpp
+index a04aa9d..338eb74 100644
+--- a/src/Pipette.cpp
++++ b/src/Pipette.cpp
+@@ -352,7 +352,7 @@ bool dispenseRelative(float volume_uL, float velocity)  { return plungerMoveRela
+ 
+ // Mix in place by symmetric plunger strokes around the current position.
+ // 'stroke_uL' is the peak-to-peak volume of each cycle.
+-bool mixInPlace(int repetitions, float stroke_uL, float velocity, float dwell_ms = 20) {
++bool mixInPlace(int repetitions, float stroke_uL, float velocity, float dwell_ms) {
+     if (repetitions <= 0 || stroke_uL <= 0) return true;
+ 
+     // Make sure we have headroom to swing ±halfStroke around center
+diff --git a/src/pawduino_v2.1.cpp b/src/pawduino_v2.1.cpp
+index f3c4ead..2f3883b 100644
+--- a/src/pawduino_v2.1.cpp
++++ b/src/pawduino_v2.1.cpp
+@@ -8,6 +8,7 @@
+  - Electromagnet for vial cap handling
+  - Status LEDs for sample lighting, contact angle measurements, and feeback.
+  - OpenTrons pipette motor and limit switch control
++ - [VCL] Single-vial magnetic stirrer: fan PWM on D10, Hall sensor on D2
+ 
+  Author: Gregory Robben
+  Last Updated: May 2025
+@@ -19,6 +20,7 @@
+ #include "Magnet.h"
+ #include "LineBreak.h"
+ #include "Pipette.h"
++#include "Stirrer.h"
+ 
+ void setup()
+ {
+@@ -28,6 +30,7 @@ void setup()
+   setupMagnet();
+   setupLineBreak();
+   setupPipette();
++  setupStirrer();   // [VCL] after setupMagnet(): it owns Timer1 from here on
+ 
+   Serial.println("OK:Ready");
+ }
+@@ -40,6 +43,9 @@ void loop()
+   // Check the magnet safety timer
+   checkMagnetTimer();
+ 
++  // [VCL] Stirrer speed loop, timed runs and kicks
++  updateStirrer();
++
+   // Update line break LED based on sensor state
+   // updateLineBreakLED();
+ }
+\ No newline at end of file

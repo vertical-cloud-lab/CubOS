@@ -47,6 +47,7 @@ from cubos.protocol_engine.scan_args import (
     normalize_scan_arguments,
     surface_detection_enabled,
 )
+from cubos.instruments.base_instrument import is_deck_mounted_instrument
 from cubos.instruments.potentiostat.interface import PotentiostatInstrument
 
 from .errors import ProtocolSemanticViolation
@@ -308,6 +309,8 @@ def _validate_home_waypoints(
     violations: list[ProtocolSemanticViolation] = []
     instrument_tip_extensions = instrument_tip_extensions or {}
     for instrument_name, instrument in instrumented_gantry.instruments.items():
+        if is_deck_mounted_instrument(instrument):
+            continue                    # stays on the deck when the head homes
         pose = _home_pose_for_instrument(
             gantry,
             instrument,

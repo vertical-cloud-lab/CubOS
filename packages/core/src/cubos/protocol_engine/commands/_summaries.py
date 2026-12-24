@@ -214,6 +214,21 @@ def set_lights(args: Dict[str, Any]) -> str:
     )
 
 
+def stir(args: Dict[str, Any]) -> str:
+    rpm = args.get("rpm")
+    if rpm is not None and float(rpm) == 0:
+        return _join(str(args["instrument"]), "stop")
+    seconds = args.get("seconds")
+    wait = args.get("wait")
+    blocking = (seconds is not None) if wait is None else bool(wait)
+    return _join(
+        str(args["instrument"]),
+        f"{rpm} rpm",
+        f"{seconds} s" if seconds is not None else "until stopped",
+        "" if blocking else "no wait",
+    )
+
+
 def capture(args: Dict[str, Any]) -> str:
     label = args.get("label")
     return _join(str(args["instrument"]), str(label) if label else "")
@@ -270,5 +285,6 @@ __all__ = [
     "scan",
     "serial_transfer",
     "set_lights",
+    "stir",
     "transfer",
 ]

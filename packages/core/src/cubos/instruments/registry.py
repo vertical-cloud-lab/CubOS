@@ -24,6 +24,7 @@ _REGISTRY_PATH = Path(__file__).parent / "registry.yaml"
 _ENTRY_POINT_GROUP = "cubos.instrument_registries"
 _OVERLAY_ENV_VAR = "CUBOS_INSTRUMENT_REGISTRY_PATHS"
 _VALID_CALIBRATION_MODES = {"contact", "non_contact", "follow_camera"}
+_VALID_MOUNTS = {"head", "deck"}
 _BASE_CONFIG_PARAMS = {"name", "offset_x", "offset_y", "depth", "offline"}
 _PRIMITIVE_CONFIG_TYPES = {str, int, float, bool}
 
@@ -90,6 +91,22 @@ def get_calibration_mode(instrument_type: str) -> str:
     """
     entry = _instrument_entry(instrument_type)
     return entry.get("calibration_mode", "contact")
+
+
+def get_mount(instrument_type: str) -> str:
+    """Return where an instrument type is mounted: ``head`` or ``deck``.
+
+    ``head`` instruments ride on the gantry head and carry offsets, a depth
+    and a calibration. ``deck`` instruments (e.g. a stirrer) sit on the deck
+    under labware, and head-geometry code skips them.
+    """
+    entry = _instrument_entry(instrument_type)
+    return entry.get("mount", "head")
+
+
+def is_deck_mounted(instrument_type: str) -> bool:
+    """True when *instrument_type* is registered with ``mount: deck``."""
+    return get_mount(instrument_type) == "deck"
 
 
 def get_instrument_interface(instrument_type: str) -> Type[BaseInstrument]:
@@ -502,6 +519,12 @@ def _validate_registry(registry: Mapping[str, Any]) -> None:
             raise ValueError(
                 f"Instrument entry '{type_key}' has invalid calibration_mode "
                 f"{mode!r}; expected one of {sorted(_VALID_CALIBRATION_MODES)}."
+            )
+        mount = entry.get("mount", "head")
+        if mount not in _VALID_MOUNTS:
+            raise ValueError(
+                f"Instrument entry '{type_key}' has invalid mount "
+                f"{mount!r}; expected one of {sorted(_VALID_MOUNTS)}."
             )
         vendors = entry.get("vendors")
         if not isinstance(vendors, Mapping) or not vendors:

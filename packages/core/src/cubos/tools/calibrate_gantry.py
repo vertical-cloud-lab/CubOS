@@ -60,8 +60,19 @@ def _instrument_info(raw_config: dict[str, Any]) -> tuple[InstrumentInfo, ...]:
     info: list[InstrumentInfo] = []
     for name, config in instruments.items():
         instrument_type = config.get("type") if isinstance(config, dict) else None
+        if instrument_type and _is_deck_mounted_type(str(instrument_type)):
+            continue                    # deck-mounted: nothing on the head to calibrate
         info.append((str(name), str(instrument_type) if instrument_type else None))
     return tuple(info)
+
+
+def _is_deck_mounted_type(instrument_type: str) -> bool:
+    from cubos.instruments.registry import is_deck_mounted
+
+    try:
+        return is_deck_mounted(instrument_type)
+    except ValueError:                  # unknown type: let validation report it
+        return False
 
 
 def _validate_gantry_config(raw_config: dict[str, Any], *, output_path: Path) -> None:

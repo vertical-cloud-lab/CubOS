@@ -189,6 +189,7 @@ Commands available in YAML:
 - `set_lights`
 - `capture`
 - `image_well`
+- `stir`
 
 ### `home`
 
@@ -707,6 +708,48 @@ not model arbitrary objects placed on the deck.
 Capture and lighting failures **log and continue** (an image is never
 worth failing a run over) and the command returns the list of image paths
 actually saved. Motion failures still fail the run.
+
+### Stirrer commands
+
+#### `stir`
+
+Start, change or stop a stirrer (`type: stirrer`). A stirrer sits on the deck
+under a vial, so `stir` moves nothing. See [Gantry Setup: Define
+Instruments](gantry-setup.md#define-instruments).
+
+- `instrument` *(str, required)* — stirrer instrument registered on the
+  gantry.
+- `rpm` *(float, required)* — target speed; `0` stops. The vendor's range
+  applies (`pawduino`: 100–2000 rpm).
+- `seconds` *(float, optional)* — stir this long, then the stirrer stops
+  itself. Without it, the stirrer runs until a later `stir` with `rpm: 0` or
+  the end of the run.
+- `wait` *(bool, optional)* — defaults to `true` when `seconds` is given:
+  the step returns once the stir has ended. With `wait: false` the step
+  returns at once and later steps run while it stirs; `seconds` is then a
+  limit the stirrer enforces itself, even if the run dies. `wait: true` needs
+  `seconds`.
+
+```yaml
+  - stir:                 # stir for 30 s, then go on
+      instrument: stirrer_1
+      rpm: 600
+      seconds: 30
+  - stir:                 # stir while the next steps run, for at most 120 s
+      instrument: stirrer_1
+      rpm: 600
+      seconds: 120
+      wait: false
+  # ... steps that run while it stirs ...
+  - stir:
+      instrument: stirrer_1
+      rpm: 0
+```
+
+At the end of every run, completed or aborted, every stirrer is stopped
+best-effort, as lights are turned off. CubOS doesn't know which vial is on a
+stirrer, so it doesn't stop a tip going into a vial that is being stirred:
+stop the stirrer first.
 
 ### Compound liquid commands
 
